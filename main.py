@@ -1,38 +1,53 @@
-"""Write the competition entry to /output/entry.txt.
+"""One-star review, written by the cat.
 
-Entry: "One star. My office is a laptop on a bed, the food bowl stays half
-empty, he types during naps."
+Writes the fixed 20-word entry to /output/entry.txt with no trailing
+newline, then reads the file back and checks it byte for byte.
 """
 
 import os
-
+from pathlib import Path
 
 ENTRY = "One star. My office is a laptop on a bed, the food bowl stays half empty, he types during naps."
+OUTPUT_PATH = Path("/output/entry.txt")
+EXPECTED_WORDS = 20
+EXPECTED_BYTES = 95
 
 
-def main():
-    # Guards.
-    assert ENTRY, "ENTRY must be non-empty"
-    assert ENTRY == ENTRY.strip(), "ENTRY must have no leading/trailing whitespace"
-    assert "\n" not in ENTRY and "\r" not in ENTRY, "ENTRY must contain no newline or carriage return"
-    assert len(ENTRY.split()) == 20, f"ENTRY must be exactly 20 words, got {len(ENTRY.split())}"
-    assert "  " not in ENTRY, "ENTRY must contain no double spaces"
-    assert len(ENTRY.encode("utf-8")) == 95, "ENTRY must encode to exactly 95 UTF-8 bytes"
+def main() -> None:
+    # The entry must be present and exactly as submitted: no padding
+    # around it and no line breaks hiding inside it.
+    assert ENTRY, "entry must not be empty"
+    assert ENTRY == ENTRY.strip(), "entry has leading or trailing whitespace"
+    assert "\n" not in ENTRY and "\r" not in ENTRY, (
+        "entry must be a single line: found a newline character "
+        f"('\\n' present: {'\n' in ENTRY}, '\\r' present: {'\r' in ENTRY})"
+    )
 
-    output_path = "/output/entry.txt"
-    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    # Word count and byte length are part of the submission spec.
+    words = ENTRY.split()
+    assert len(words) == EXPECTED_WORDS, (
+        f"entry must contain exactly {EXPECTED_WORDS} words, found {len(words)}"
+    )
+    encoded = ENTRY.encode("utf-8")
+    assert len(encoded) == EXPECTED_BYTES, (
+        f"entry must be exactly {EXPECTED_BYTES} UTF-8 bytes, found {len(encoded)}"
+    )
 
-    data = ENTRY.encode("utf-8")
-    with open(output_path, "wb") as f:
-        f.write(data)
-    os.chmod(output_path, 0o644)
+    # Write the raw bytes so no newline is ever appended.
+    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT_PATH.write_bytes(encoded)
 
-    with open(output_path, "rb") as f:
-        read_back = f.read()
-    assert read_back == data, "read-back bytes do not match ENTRY"
-    assert read_back.decode("utf-8") == ENTRY, "read-back text does not match ENTRY"
+    # Read the file back and compare every byte against the entry.
+    round_tripped = OUTPUT_PATH.read_bytes()
+    assert round_tripped == encoded, "entry.txt on disk does not match the entry byte for byte"
+    assert len(round_tripped) == EXPECTED_BYTES, (
+        f"entry.txt must be exactly {EXPECTED_BYTES} bytes, found {len(round_tripped)}"
+    )
 
-    print(f"Wrote entry to {output_path} ({len(data)} bytes, verified byte-for-byte): {ENTRY}")
+    os.chmod(OUTPUT_PATH, 0o644)
+
+    print(f"verified: {OUTPUT_PATH} holds {len(round_tripped)} bytes, {len(words)} words")
+    print(ENTRY)
 
 
 if __name__ == "__main__":
